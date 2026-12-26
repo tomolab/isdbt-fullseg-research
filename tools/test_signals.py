@@ -13,7 +13,7 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 RX, GEN = os.path.join(HERE, "..", "fullseg_rx"), os.path.join(HERE, "gen_test_signal.py")
-CASES = [[], ["--real"], ["--ppm", "0"], ["--ppm", "20"], ["--ppm", "-20", "--real"], ["--echo", "0.7", "--echo-us", "30", "--snr", "30"],
+CASES = [[], ["--real", "12"], ["--real", "20"], ["--ppm", "0"], ["--ppm", "20"], ["--ppm", "-20", "--real", "20"], ["--echo", "0.7", "--echo-us", "30", "--snr", "30"],
          ["--snr", "20"], ["--interleave-b", "4", "--frames", "8"], ["--interleave-b", "1"], ["--interleave-b", "0"],
          ["--rate-b", "1/2", "--snr", "18"], ["--rate-b", "2/3"], ["--rate-b", "5/6", "--snr", "30"], ["--rate-b", "7/8", "--snr", "33"],
          ["--mod-b", "16QAM", "--rate-b", "1/2", "--snr", "12"], ["--mod-b", "QPSK", "--rate-b", "1/2", "--snr", "6"],
@@ -43,8 +43,8 @@ for c in CASES:
     with tempfile.TemporaryDirectory() as d:
         f = {n: os.path.join(d, n) for n in ("sig", "a", "b", "oa", "ob")}
         subprocess.run([sys.executable, GEN, *c, "--ts-a", f["a"], "--ts-b", f["b"], "-o", f["sig"]], check=True)
-        r = subprocess.run([RX, "--ch", "27", "--raw-file" if "--real" in c else "--iq-file", f["sig"], "--layer-a", f["oa"], "-o", f["ob"]],
-                           capture_output=True, text=True)
+        kind = ["--rate", c[c.index("--real") + 1], "--raw-file"] if "--real" in c else ["--iq-file"]
+        r = subprocess.run([RX, "--ch", "27", *kind, f["sig"], "--layer-a", f["oa"], "-o", f["ob"]], capture_output=True, text=True)
         res = [compare(f[x], f["o" + x]) if os.path.exists(f["o" + x]) else (False, r.stderr[-200:]) for x in "ba"]
     ok = res[0][0] and res[1][0]
     failed += not ok

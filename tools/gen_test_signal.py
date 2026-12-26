@@ -155,7 +155,7 @@ def main():
     ap.add_argument("--echo-us", type=float, default=5.0, help="その遅れ [μs]")
     ap.add_argument("--ppm", type=float, default=-4.0, help="受信機の水晶のずれ [ppm]。周波数とサンプルレートの両方がずれる")
     ap.add_argument("--freq", type=float, default=557.142857e6, help="中心周波数 [Hz](周波数ずれの計算に使う)")
-    ap.add_argument("--real", action="store_true", help="実数 int16、12 Msps で書く(--raw-file 用)。省くと複素 float32、6 Msps")
+    ap.add_argument("--real", type=int, choices=[12, 20], help="実数 int16、この値 [Msps] で書く(--raw-file 用)。省くと複素 float32、6 Msps")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("-o", "--output", required=True)
     a = ap.parse_args()
@@ -187,9 +187,9 @@ def main():
     ctl[TMCC_C] = ctl[AC_C] = True
 
     # OFDM。水晶のずれは、シンボルの位置を端数まで計算して入れる。前後に雑音だけの区間を付ける
-    N = 12096 if a.real else 6048
+    N = {12: 12096, 20: 20160}.get(a.real, 6048)
     G, S, lead = N // 8, N + N // 8, 12345
-    fs, center = (12e6, -N // 4) if a.real else (6e6, 0)
+    fs, center = (a.real * 1e6, -N // 4) if a.real else (6e6, 0)
     kk = np.arange(K) - K // 2
     H = 1 + a.echo * np.exp(2j - 2j * np.pi * (kk * 250e3 / 252) * a.echo_us * 1e-6)
     x = np.zeros(lead + int(ns * S * (1 + abs(a.ppm) * 1e-6)) + 12 * S, np.complex64)

@@ -2,8 +2,8 @@
 // Copyright (C) 2026 tomolab
 // 13 セグメント全体の OFDM 復調(モード 3、ガードインターバル 1/8)。
 //
-// レート変換はしない。有効シンボル長 1.008 ms は、実数 12 Msps で 12096 サンプル、複素 6 Msps で 6048 サンプルと
-// ちょうど整数になるので、サンプルに周波数の補正を掛けたものをそのまま FFT する。
+// レート変換はしない。有効シンボル長 1.008 ms は、実数 20 Msps で 20160、実数 12 Msps で 12096、複素 6 Msps で 6048
+// サンプルとちょうど整数になるので、サンプルに周波数の補正を掛けたものをそのまま FFT する。
 #pragma once
 #include <cmath>
 #include <complex>
@@ -40,9 +40,11 @@ public:
     long symbols = 0, frames = 0, reacquired = 0;
     double snr = 0;                        // 最後に測った SN 比 [dB]
 
-    Receiver(bool real, double center_hz, bool want_a, std::function<void(Symbol &&)> sink)
-        : real_(real), center_(center_hz), want_a_(want_a), sink_(sink), n_(real ? 12096 : 6048), g_(n_ / 8), s_(n_ + g_) {
-        // 実数では、チャンネルの中心が fs/4 = 3 MHz に来る。−fs/4 側の像を使うと、複素で受けたときと同じ向きになる
+    // rate: サンプルレート。実数なら 12e6 か 20e6、複素なら 6e6
+    Receiver(bool real, double rate, double center_hz, bool want_a, std::function<void(Symbol &&)> sink)
+        : real_(real), rate_(rate), center_(center_hz), want_a_(want_a), sink_(sink), n_((int)lround(rate * 1.008e-3)), g_(n_ / 8),
+          s_(n_ + g_) {
+        // 実数では、チャンネルの中心が fs/4 に来る。−fs/4 側の像を使うと、複素で受けたときと同じ向きになる
         mid_ = real ? -n_ / 4 : 0;
         fft_ = fftwf_alloc_complex(n_);
         plan_ = fftwf_plan_dft_1d(n_, fft_, fft_, FFTW_FORWARD, FFTW_MEASURE);
@@ -238,7 +240,7 @@ private:
         }
         if (best < 1.5 * second) return false;
         freq_ = (frac + offset) / n_;
-        double hz = freq_ * (real_ ? 12e6 : 6e6);
+        double hz = freq_ * rate_;
         // 局部発振とサンプルレートは同じ水晶から作られているので、周波数ずれから標本化のずれも分かる
         clock_error_ = -hz / center_;
         fprintf(stderr, "[同期] 周波数ずれ %+.0f Hz(水晶のずれ %+.2f ppm)、SP の位置 %d\n", hz, clock_error_ * 1e6, sp);
@@ -267,11 +269,11 @@ private:
                 update_channel(y, grid, noise, sp, n, phase, pos, nco);
             }
 
-            // TMCC: 52 本の差動復調の結果を、強さをそろえて足す
+            // TMCC: 52 本の差動復調の結果を足す。強さで割ってはいけない(帯域の端の、雑音だけのキャリアが支配してしまう)
             double v = 0;
             for (int i = 0; i < 52; i++) {
                 cf t = y[TMCC_C[i]];
-                v += (t * std::conj(prev_tmcc[i])).real() / (std::norm(grid[TMCC_C[i] / 3]) + 1e-12);
+                v += (t * std::conj(prev_tmcc[i])).real();
                 prev_tmcc[i] = t;
             }
             bits.push_back(v < 0);
@@ -478,7 +480,7 @@ private:
     }
 
     bool real_;
-    double center_;
+    double rate_, center_;
     bool want_a_;
     std::function<void(Symbol &&)> sink_;
     const int n_, g_, s_;                      // 有効シンボル長、ガード長、シンボル長 [サンプル]

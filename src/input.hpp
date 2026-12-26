@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 tomolab
-// サンプルの入力。ファイル(複素 float32 の 6 Msps、実数 int16 の 12 Msps)と Airspy。
+// サンプルの入力。ファイル(複素 float32 の 6 Msps、実数 int16 の 12 または 20 Msps)と Airspy。
 // どちらも、呼ばれるたびに float の列の後ろへ足す(実数は 1 個、複素は 2 個で 1 サンプル)。
 #pragma once
 #include <algorithm>
@@ -24,10 +24,11 @@ struct Input {
 
 class FileInput : public Input {
 public:
-    FileInput(const std::string &path, bool real, double seconds)
+    // per_second: 1 秒ぶんの値の数(複素は 1 サンプルで 2 個)
+    FileInput(const std::string &path, bool real, double per_second, double seconds)
         : f_(fopen(path.c_str(), "rb")), real_(real) {
         if (!f_) throw std::runtime_error(path + " を開けません");
-        left_ = seconds > 0 ? (long)(seconds * 12e6) : 1L << 60;    // 複素 6 Msps でも float の数は毎秒 12M 個
+        left_ = seconds > 0 ? (long)(seconds * per_second) : 1L << 60;
     }
     ~FileInput() override { fclose(f_); }
     bool more(std::vector<float> &buf) override {
@@ -58,10 +59,12 @@ private:
 // シリアル番号で開く。「最初に見つかった 1 台」は開かない。
 class AirspyInput : public Input {
 public:
-    AirspyInput(uint64_t serial, double freq, int lna, int mix, int vga, double seconds) {
+    // rate: 実数でのサンプルレート。12e6、または Airspy Mini の一覧に出ない設定の 20e6(帯域が広い)
+    AirspyInput(uint64_t serial, double freq, double rate, int lna, int mix, int vga, double seconds) {
         check(airspy_open_sn(&dev_, serial), "open");
         check(airspy_set_sample_type(dev_, AIRSPY_SAMPLE_INT16_REAL), "sample_type");
-        check(airspy_set_samplerate(dev_, 6000000), "samplerate");         // 実数では 12 Msps
+        // 一覧にあるレートは複素での値で、一覧にないレートは実数での値で指定する決まりになっている
+        check(airspy_set_samplerate(dev_, rate == 12e6 ? 6000000 : (uint32_t)rate), "samplerate");
         airspy_set_packing(dev_, 1);                                       // USB の転送量を減らす
         check(airspy_set_freq(dev_, (uint32_t)(freq + 0.5)), "freq");
         check(airspy_set_lna_agc(dev_, 0), "lna_agc");
@@ -69,8 +72,8 @@ public:
         check(airspy_set_lna_gain(dev_, lna), "lna");
         check(airspy_set_mixer_gain(dev_, mix), "mix");
         check(airspy_set_vga_gain(dev_, vga), "vga");
-        skip_ = 6000000;                                                   // 始めの 0.5 秒は安定しないので捨てる
-        left_ = seconds > 0 ? (long)(seconds * 12e6) : 1L << 60;
+        skip_ = (size_t)(rate / 2);                                                 // 始めの 0.5 秒は安定しないので捨てる
+        left_ = seconds > 0 ? (long)(seconds * rate) : 1L << 60;
         check(airspy_start_rx(dev_, callback, this), "start_rx");
     }
     ~AirspyInput() override {

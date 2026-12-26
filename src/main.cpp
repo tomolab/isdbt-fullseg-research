@@ -30,7 +30,8 @@ static const char *USAGE =
     "使い方: fullseg_rx --ch N -o 出力.ts [オプション]\n"
     "  --ch N              UHF チャンネル(13〜62)。または --freq Hz\n"
     "  --iq-file F         複素 float32、6 Msps のファイルを読む\n"
-    "  --raw-file F        実数 int16、12 Msps のファイルを読む\n"
+    "  --raw-file F        実数 int16 のファイルを読む(レートは --rate)\n"
+    "  --rate N            実数のサンプルレート 12 または 20 [Msps](既定 12)\n"
     "  --serial X          Airspy のシリアル番号(16 進)。環境変数 ISDBT_SERIAL でもよい\n"
     "  --lna/--mix/--vga N Airspy のゲイン(既定 10 / 10 / 8)\n"
     "  --seconds S         処理する秒数。省くと Ctrl-C かファイルの終わりまで\n"
@@ -40,7 +41,7 @@ static const char *USAGE =
 int main(int argc, char **argv) try {
     std::string out, out_a, iq, raw, serial = getenv("ISDBT_SERIAL") ? getenv("ISDBT_SERIAL") : "";
     int ch = 0, lna = 10, mix = 10, vga = 8, nice = 10;
-    double seconds = 0, freq = 0;
+    double seconds = 0, freq = 0, rate = 12;
     for (int i = 1; i < argc; i++) {
         std::string a = argv[i];
         if (a == "-h" || a == "--help") {
@@ -53,6 +54,7 @@ int main(int argc, char **argv) try {
         else if (a == "--freq") freq = std::stod(v);
         else if (a == "--iq-file") iq = v;
         else if (a == "--raw-file") raw = v;
+        else if (a == "--rate") rate = std::stod(v);
         else if (a == "--serial") serial = v;
         else if (a == "--lna") lna = std::stoi(v);
         else if (a == "--mix") mix = std::stoi(v);
@@ -68,21 +70,12 @@ int main(int argc, char **argv) try {
         fputs(USAGE, stderr);
         return 2;
     }
+    if (rate != 12 && rate != 20) throw std::runtime_error("--rate は 12 か 20 です");
+    const bool real = iq.empty();
+    rate = real ? rate * 1e6 : 6e6;
     signal(SIGINT, [](int) { g_stop = true; });
     signal(SIGTERM, [](int) { g_stop = true; });
 
-    std::unique_ptr<Input> in;
-    if (!iq.empty() || !raw.empty()) {
-        in.reset(new FileInput(raw.empty() ? iq : raw, !raw.empty(), seconds));
-    } else {
-#ifdef WITH_AIRSPY
-        if (serial.empty()) throw std::runtime_error("--serial で Airspy のシリアル番号を指定してください");
-        in.reset(new AirspyInput(std::stoull(serial, nullptr, 16), freq, lna, mix, vga, seconds));
-#else
-        (void)lna, (void)mix, (void)vga;
-        throw std::runtime_error("Airspy に対応せずにビルドされています。--iq-file か --raw-file を使ってください");
-#endif
-    }
     auto open = [](const std::string &p) {
         FILE *f = fopen(p.c_str(), "wb");
         if (!f) throw std::runtime_error(p + " に書けません");
@@ -91,6 +84,21 @@ int main(int argc, char **argv) try {
     FILE *file_b = open(out), *file_a = out_a.empty() ? nullptr : open(out_a);
 
     Queue<Symbol> queue(400);
+    // FFT の準備に時間がかかるので、受信を始める前に作る(あとにすると、その間のサンプルがあふれる)
+    Receiver rx(real, rate, freq, file_a != nullptr, [&](Symbol &&s) { queue.push(std::move(s)); });
+
+    std::unique_ptr<Input> in;
+    if (!iq.empty() || !raw.empty()) {
+        in.reset(new FileInput(real ? raw : iq, real, real ? rate : 2 * rate, seconds));
+    } else {
+#ifdef WITH_AIRSPY
+        if (serial.empty()) throw std::runtime_error("--serial で Airspy のシリアル番号を指定してください");
+        in.reset(new AirspyInput(std::stoull(serial, nullptr, 16), freq, rate, lna, mix, vga, seconds));
+#else
+        (void)lna, (void)mix, (void)vga;
+        throw std::runtime_error("Airspy に対応せずにビルドされています。--iq-file か --raw-file を使ってください");
+#endif
+    }
     struct { long ok = 0, corrected = 0, bad = 0; } total_a, total_b;
     double fec_cpu = 0;
     std::thread fec([&] {
@@ -120,7 +128,6 @@ int main(int argc, char **argv) try {
     lower_priority(nice);
     auto t0 = std::chrono::steady_clock::now();
     std::string error;
-    Receiver rx(iq.empty(), freq, file_a != nullptr, [&](Symbol &&s) { queue.push(std::move(s)); });
     double cpu0 = cpu_seconds(CLOCK_THREAD_CPUTIME_ID);
     try {
         rx.run(*in);

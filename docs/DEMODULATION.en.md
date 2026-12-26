@@ -50,35 +50,78 @@ Symbols used below: N is the useful symbol length in samples, G the guard length
 
 The 13-segment signal is 5616 carriers × about 992 Hz ≈ **5.57 MHz** wide. Ideally the receiver would pass ±2.79 MHz around the center evenly.
 
-The Airspy Mini used for testing falls slightly short of this. Real broadcasts were received at a sample rate of 6 Msps (12 Msps real), and the level and SNR of each carrier were measured.
+With the Airspy Mini used for testing, the result depended on the sample rate.
 
-![Measured with an Airspy Mini: the signal weakens at both band edges, and the SNR falls below 10 dB on about 100 carriers at the upper edge](fig_band.en.svg)
+- **At 6 Msps the bandwidth falls slightly short, but reception still works because error correction makes up for it** (the default of this program)
+- **At 10 Msps the shortage disappears** (`--rate 20`), but samples were dropped more easily
 
-- The signal level drops at both edges. On channel 27 it was about 19 dB lower at the lower edge and about 40 dB lower at the upper edge
-- **About 100 carriers at the upper edge (about 1.8% of the total, or 0.1 MHz) have an SNR below 10 dB and are practically unusable.** 64QAM 3/4 needs around 20 dB
-- At the lower edge the SNR is still about 20 dB even though the level is lower. A lower level alone can be undone by scaling. Only the part that sinks into the noise is a problem
-- The drop was the same with complex 6 Msps samples and with unconverted real 12 Msps samples. It is therefore thought to come from the analog filter inside the receiver, not from conversion in software
-- The effect is larger on stations that are weak to begin with. On channel 30 (SNR about 21 dB), about 400 carriers (about 7%) at the two edges were below 10 dB
+Msps is the unit of the sample rate (sampling frequency): 10 Msps is the same as 10 MHz, or 10 million samples per second. This is not the same thing as the width of the band that can be received, so MHz is reserved for that here.
 
-### Why decoding still works
+The figures 6 and 10 count complex samples, each a pair of I and Q. Inside the receiver, twice as many measurements are made per second. The program uses those unconverted measurements (real samples), for which the rates are 12 and 20 Msps. It is the same setting counted in a different way.
 
-The missing part is made up for by a combination of three things.
+### Measurements
+
+![At 6 Msps the signal drops sharply at the upper edge and the SNR falls below 10 dB on about 100 carriers; at 10 Msps it is flat to the edges](fig_band.en.svg)
+
+| Measured on channel 27 | 6 Msps | 10 Msps |
+|---|---|---|
+| Drop at the upper edge | about 40 dB | about 1 dB |
+| Drop at the lower edge | about 19 dB | about 1 dB |
+| Carriers with SNR below 10 dB | about 100 (1.8% of the total, or 0.1 MHz) | 0 |
+
+The drop at 6 Msps was the same with samples converted to complex and with unconverted real samples. It comes from the analog filter inside the receiver, not from conversion in software. In the [firmware source](https://github.com/airspy/airspyone_firmware/blob/master/common/airspy_mini_conf.c), the tuner's filter width setting (`r820t_bw`) is 32 for 6 Msps and 59 for 10 Msps.
+
+### Why reception works even at 6 Msps
+
+The 100 or so missing carriers are made up for by a combination of three things.
 
 1. **The SNR of each carrier is measured and its weight reduced** (steps 4 and 6). Values on unusable carriers are treated as almost "unknown". For the error correction, not knowing is far less harmful than trusting a wrong value
 2. **Interleaving spreads the damage** (step 7). The missing carriers are bunched at the band edge, but after deinterleaving they are scattered thinly over all the data
 3. **The error correction has room to spare** (steps 9 and 12). At code rate 3/4, one bit in four is redundant. With about 2% unknown, the data can still be recovered
 
-The price is that part of this margin is always spent on the missing bandwidth. With the same antenna, reception should be less robust against weak signals and echoes than with a receiver that has enough bandwidth. A method that gives every carrier the same weight would take errors from the upper edge.
+Four stations were received at 6 Msps for 1 to 10 minutes each, with no uncorrectable packets ([table in the README](../README.en.md#test-results)). Where the level drops but the SNR remains, as at the lower edge, scaling is enough to restore the signal. Only the part that sinks into the noise is a problem.
 
-The Airspy Mini also has a higher sample rate setting (10 Msps). Whether it helps has not been checked. 1seg, which uses only the central 0.43 MHz or so, does not have this problem.
+A method that gives every carrier the same weight would not get away with this: the values at the edge would turn directly into errors.
+
+### What 10 Msps improves
+
+At 6 Msps, part of the error correction margin is always spent on the missing bandwidth, which leaves less for weak signals and echoes.
+
+To see the difference, noise was added to recorded samples. The SNR is that of the added noise relative to carriers near the center of the band. The figures are the share of packets that could not be corrected.
+
+| SNR of the added noise | Ch. 27, 6 Msps | Ch. 27, 10 Msps | Ch. 22, 6 Msps | Ch. 22, 10 Msps |
+|---|---|---|---|---|
+| 21 dB | 6.2% | 0% | 0% | 0% |
+| 20 dB | 85% | 0.01% | 0.5% | 0% |
+| 19 dB | 100% | 44% | 22% | 0% |
+| 18 dB | 100% | 100% | 96% | 0.01% |
+
+10 Msps could decode signals about 1 to 2 dB weaker. Each recording is 5 seconds long, and those at 6 and 10 Msps were made at different times.
+
+This is a comparison with noise added by computation. When a weak station (channel 30, SNR about 20 dB) was actually received, no clear difference has been confirmed so far.
+
+### Notes on using 10 Msps
+
+- The Airspy Mini's 10 Msps rate **does not appear** in the list of supported rates (`airspy_get_samplerates`). It is in the firmware as an alternative (ALT) configuration. It was checked with v1.0.0-rc10-0. Heat and long-term stability are unknown
+- Pass 20000000 to libairspy's `airspy_set_samplerate` when the sample type is real, and 10000000 when it is complex. Rates not in the list are converted to the real rate before being sent to the receiver. Passing 10000000 with a real sample type causes an error
+- The amount of data over USB rises from 18 MB to 30 MB per second (packed to 12 bits). In the test environment, libairspy dropped samples twice in about 18 minutes in total, against none in about 21 minutes at 6 Msps. This is why 6 Msps is the default
+
+1seg uses only the central 0.43 MHz or so and does not have this problem at either rate.
 
 ## Step 1. Use the samples as they are
 
-The receiver delivers 12 million real samples per second. The wanted channel is centered at 3 MHz, a quarter of the sample rate.
+The receiver delivers 20 million real samples per second (at 10 Msps) or 12 million (at 6 Msps). The wanted channel is centered at a quarter of that rate, 5 MHz or 3 MHz.
 
 ![In the spectrum of real 12 Msps samples the same signal appears twice, and the FFT bins fall on the carriers](fig_sampling.en.svg)
 
-A well-known way to receive the full band is to resample to 512/63 ≈ 8.127 MHz and use an 8192-point FFT. But the useful symbol length of 1.008 ms is also exactly 12096 samples at 12 MHz. 12096 = 2⁶ × 3³ × 7 has only small prime factors, so its FFT is fast too. Resampling and filtering can therefore be skipped and a 12096-point FFT applied directly.
+A well-known way to receive the full band is to resample to 512/63 ≈ 8.127 MHz and use an 8192-point FFT. But the useful symbol length of 1.008 ms is also a whole number of samples at 20 MHz and at 12 MHz.
+
+| Real sample rate | FFT size |
+|---|---|
+| 20 Msps | 20160 = 2⁶ × 3² × 5 × 7 |
+| 12 Msps | 12096 = 2⁶ × 3³ × 7 |
+
+Both have only small prime factors, so their FFTs are fast too. Resampling and filtering can therefore be skipped and the FFT applied directly to the samples. The figure shows 12 Msps.
 
 For files with complex 6 Msps samples, a 6048-point FFT is used. Everything else is the same.
 
@@ -124,7 +167,9 @@ Noise is measured per carrier because [the signal gets weaker at the band edges]
 
 TMCC carries 204 bits per frame, sent on 52 carriers at once. Information is the difference from the previous symbol (DBPSK), so it is read as follows [B31 §3.13.3, §3.15].
 
-    v(l) = Σ_{k∈TMCC} Re( X(l,k) · conj( X(l−1,k) ) ) / |H(k)|² ,  v < 0 means 1
+    v(l) = Σ_{k∈TMCC} Re( X(l,k) · conj( X(l−1,k) ) ) ,  v < 0 means 1
+
+Each term grows with the strength of its carrier, so a plain sum gives stronger carriers more weight. Dividing by |H(k)|² to even them out would hugely amplify the carriers that contain only noise at the [band edge](#the-receivers-bandwidth-is-not-quite-enough) and make the TMCC unreadable.
 
 The sync word in B1–B16 marks the start of the frame. B20–B203 are checked with the difference-set cyclic code (184,102), and then the settings of each layer are read. If the sync word is missed in 3 consecutive frames, or the SNR stays too low, the receiver starts again from step 2.
 
