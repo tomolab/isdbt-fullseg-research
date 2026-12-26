@@ -1,0 +1,196 @@
+# Demodulating 13 segments step by step
+
+[日本語](DEMODULATION.md)
+
+This page follows the calculations from samples to the packets of the transport stream (TS). (→ `name`) gives the function that does the work.
+
+[B31 §3.x] is a section number in ARIB STD-B31 version 1.6-E2 (English). Other numbers refer to the [references](#references) at the end. For the case of the central segment only, see [the airspy-oneseg document](https://github.com/tomolab/airspy-oneseg/blob/main/docs/DEMODULATION.en.md).
+
+## Overview
+
+The receiver undoes what the transmitter did, in reverse order.
+
+![The eight transmitter steps side by side with the receiver steps that undo them in reverse order](fig_flow.en.svg)
+
+The figure places each receiver step opposite its transmitter step. The program actually does step 6 (soft decision) first and reorders the resulting values in step 7. The result is the same either way.
+
+| Transmitter (in this order) | Standard | Undone in |
+|---|---|---|
+| Add the RS code (204,188) | [B31 §3.3] | Step 12 |
+| Split into layers, energy dispersal | [B31 §3.4–3.5] | Step 11 |
+| Byte interleaving | [B31 §3.7] | Step 10 |
+| Convolutional coding and puncturing | [B31 §3.8] | Steps 8 and 9 |
+| Bit interleaving and mapping to signal points | [B31 §3.9] | Steps 6 and 8 |
+| Combine layers, time and frequency interleaving | [B31 §3.10–3.11] | Step 7 |
+| Add pilots (SP) and control signals (TMCC, AC) | [B31 §3.12–3.13] | Steps 4 and 5 |
+| Inverse FFT and guard interval | [B31 §3.14] | Steps 1 to 3 |
+
+## Structure of the signal
+
+Values for the settings used in Japanese broadcasts (mode 3, guard interval 1/8).
+
+| Item | Value |
+|---|---|
+| Carrier spacing | 250/252 kHz ≈ 992 Hz |
+| Carriers | 5616 (432 × 13 segments), plus one at the right edge |
+| Useful symbol / guard | 1.008 ms / 0.126 ms |
+| One frame | 204 symbols (about 231 ms) |
+| Carriers in a segment | 384 data, 36 SP, 4 TMCC, 8 AC |
+| Layer A | the central segment: QPSK, code rate 2/3, time interleaving I = 4 |
+| Layer B | the other 12 segments: 64QAM, code rate 3/4, I = 2 |
+
+The modulation and other settings of layers A and B can differ between broadcasts and are read from the TMCC (step 5). The table shows the values of the stations tried.
+
+![Segments are ordered 11, 9, 7, 5, 3, 1, 0, 2, 4, 6, 8, 10, 12 in frequency, and layer B data is dealt out to segments 1 to 12 in turn](fig_segments.en.svg)
+
+Symbols used below: N is the useful symbol length in samples, G the guard length, k the carrier number (0–5615), l the symbol number, X(l,k) the FFT output, H(l,k) the channel response and σ² the noise power per carrier.
+
+## Step 1. Use the samples as they are
+
+The receiver delivers 12 million real samples per second. The wanted channel is centered at 3 MHz, a quarter of the sample rate.
+
+![In the spectrum of real 12 Msps samples the same signal appears twice, and the FFT bins fall on the carriers](fig_sampling.en.svg)
+
+A well-known way to receive the full band is to resample to 512/63 ≈ 8.127 MHz and use an 8192-point FFT. But the useful symbol length of 1.008 ms is also exactly 12096 samples at 12 MHz. 12096 = 2⁶ × 3³ × 7 has only small prime factors, so its FFT is fast too. Resampling and filtering can therefore be skipped and a 12096-point FFT applied directly.
+
+For files with complex 6 Msps samples, a 6048-point FFT is used. Everything else is the same.
+
+## Step 2. Synchronize (→ `Receiver::acquire`)
+
+**Symbol boundary and fractional frequency offset.** The guard is a copy of the end of the useful symbol, so the correlation between samples N apart peaks at the start of the guard [1]. 24 symbols are accumulated.
+
+    P(n) = Σ_{m=0}^{G-1} x(n+m) · conj( x(n+m+N) )
+    ε = −arg P(n) / 2π        (frequency offset in units of the carrier spacing)
+
+![The guard is a copy of the end of the useful symbol, so the correlation peaks at the start of a symbol](fig_guard.en.svg)
+
+**Integer frequency offset and SP position.** For every candidate offset from −40 to +40 carriers and each of the 4 SP positions, the received values are multiplied by the known pilots W(k) and correlated with their neighbors. The best pair is taken. If it does not reach 1.5 times the runner-up, the program treats it as no signal and moves on.
+
+**Sample rate error.** The local oscillator and the sample clock come from the same crystal, so both are off by the same ratio. Once the frequency offset is known, so is the distance the window has to move for each symbol.
+
+## Step 3. FFT (→ `Receiver::spectrum`, `rotate_carriers`)
+
+The N samples in the window are transformed while the frequency correction is applied. The window starts G/4 early, inside the guard.
+
+The correct window position usually falls between two samples. The window is placed at a whole sample, and the remaining fraction δ is corrected after the FFT by rotating each carrier by 2πkδ/N. This follows small sample rate errors without any resampling.
+
+## Step 4. Estimate the channel (→ `Receiver::update_channel`, `interpolate`)
+
+SPs are 12 carriers apart and move by 3 carriers each symbol. Their values are ±4/3, given by a pseudo-random sequence with polynomial x¹¹ + x⁹ + 1 [B31 §3.13.1]. Over 4 symbols they give the response at 1872 positions, every third carrier.
+
+![SP positions move by 3 carriers each symbol, so 4 symbols fill every third carrier](fig_pilots.en.svg)
+
+For each new set of 468 SPs:
+
+1. **Compare with a prediction.** The value at each position is predicted from the estimates at the two neighboring positions. Neighbors differ in phase because of delay, so they are first corrected by the average difference u: `prediction = ( H(k−3)·u + H(k+3)·conj(u) ) / 2`
+2. **Align the overall phase.** The average phase difference from the prediction is the phase shift of the whole symbol, which changes every time because of jitter in the local oscillator. The signal is rotated to cancel it
+3. **Measure the slope.** A phase difference that grows in proportion to the carrier number means the window is off. 15% of it is applied to the next window position. If the phase keeps moving in one direction, it is gradually moved into the frequency correction
+4. **Smooth.** `H ← H + 0.2 (h − H)` reduces noise, where h is the value from the new SP
+5. **Measure the noise power.** The average prediction error |h − H|² gives `σ² = (16/9) · 0.9 · E|h − H|²` for each carrier. 16/9 is the power of an SP, and 0.9 corrects for the noise left in the smoothed estimate. The result is also averaged over 63 carriers in frequency
+6. **Fill the gaps.** Third-order interpolation over 4 points turns every third carrier into all 5616
+
+It matters that item 1 uses the **neighbors** and not the old estimate at the same position. SPs return to the same position every 4 symbols, so the estimates form four sets that are updated separately. If each set is compared only with itself, a phase difference building up between the sets does not show as an error: the pilots fit, yet the data are not restored correctly.
+
+Noise is measured per carrier because the signal gets weaker at the band edges. If the receiver's filters attenuate the edges, the values there simply count for less.
+
+## Step 5. Read the TMCC (→ `Receiver::sync_errors`, `parity_ok`, `configure`)
+
+TMCC carries 204 bits per frame, sent on 52 carriers at once. Information is the difference from the previous symbol (DBPSK), so it is read as follows [B31 §3.13.3, §3.15].
+
+    v(l) = Σ_{k∈TMCC} Re( X(l,k) · conj( X(l−1,k) ) ) / |H(k)|² ,  v < 0 means 1
+
+The sync word in B1–B16 marks the start of the frame. B20–B203 are checked with the difference-set cyclic code (184,102), and then the settings of each layer are read. If the sync word is missed in 3 consecutive frames, or the SNR stays too low, the receiver starts again from step 2.
+
+## Step 6. Compute the certainty of each bit (→ `Receiver::soft_decision`)
+
+Bits are not decided as 0 or 1. Instead a log-likelihood ratio (the log of the ratio between the probabilities of 0 and 1) is computed. On weak carriers it approaches 0 (unknown), so the error correction can weight each bit properly [2][3].
+
+64QAM carries 3 bits on each axis. With the scaled horizontal position u = Re(X/H)·√42 (signal points at −7, −5, …, +7) and g = |H|²/σ², good approximations are [2]:
+
+    LLR(b0) ≈ (4/42) · g · u
+    LLR(b2) ≈ (4/42) · g · ( |u| − 4 )
+    LLR(b4) ≈ (4/42) · g · ( ||u| − 4| − 2 )
+
+![Values of the three bits on the horizontal axis: b0 is the sign, b2 inner or outer, b4 the position within the pair](fig_soft.en.svg)
+
+b1, b3 and b5 are the same on the vertical axis. To avoid the division, X·conj(H)/σ² is used in practice. 16QAM and QPSK use fewer bits and different factors (4/10 and 4/2).
+
+An error proportional to the signal, −27 dB of |H|², is added to σ². This figure is this program's own choice, not part of the standard.
+
+## Step 7. Undo frequency and time interleaving (→ `make_carrier_maps`, `Layer::time_deinterleave`)
+
+The transmitter reorders the signal points of layer B as follows [B31 §3.11].
+
+1. **Time interleaving**: point i of each segment is delayed by I × (5i mod 96) symbols
+2. **Inter-segment interleaving**: the 4608 points are dealt out to segments 1 to 12 in turn
+3. **Carrier rotation**: the points in segment s are shifted by s
+4. **Carrier randomizing**: the 384 points are permuted with a table
+
+The receiver combines 2 to 4 into one map and undoes them at once. For c = 0–383 and s = 1–12, element 12c + (s−1) of the layer is on data carrier PERM[(c − s) mod 384] of segment s. Layer A uses only step 4.
+
+Time is aligned by a delay of I × (95 − (5i mod 96)) symbols. With I = 2, up to 190 symbols (about 0.22 seconds) are stored.
+
+![A burst concentrated in a short time is spread out in time by deinterleaving](fig_interleave.en.svg)
+
+## Step 8. Undo bit interleaving and fill in punctured bits (→ `Layer::bit_deinterleave_and_depuncture`)
+
+For 64QAM the transmitter delays b1 to b5 by 24, 48, 72, 96 and 120 carriers. The receiver delays the earlier bits more, so that all line up.
+
+At code rate 3/4, X2 and Y3 are left out of X1 Y1 X2 Y2 X3 Y3, and only X1 Y1 Y2 X3 are sent. "Unknown" (0) is inserted at the missing positions.
+
+## Step 9. Viterbi decoding (→ `Viterbi::run`)
+
+This decodes the convolutional code with constraint length 7 and generator polynomials 171 and 133 (octal) [4][5]. The scores of 64 states are updated at each step, and at the end the best path is traced back.
+
+Layer B needs about 18.3 million decoded bits per second. AVX2 instructions handle 16 states at a time. The branch scores for previous states 2j and 2j+1 differ only in sign, which halves the work.
+
+![The stream is decoded in overlapping windows and only the middle parts are joined](fig_window.en.svg)
+
+## Steps 10 and 11. Undo byte interleaving and energy dispersal (→ `Layer::packet`)
+
+Viterbi decoding errors come in bursts, so the transmitter spreads the bytes over 12 paths. The receiver delays byte j of a packet (j = 0 is the byte after the sync byte) by 11 − (j mod 12) packets.
+
+The data is then XORed with a pseudo-random sequence with polynomial x¹⁵ + x¹⁴ + 1, which is reset every frame. With 12 segments of 64QAM 3/4, a frame holds 2592 packets.
+
+## Step 12. RS decoding (→ `ReedSolomon::decode`)
+
+The Reed-Solomon code (204,188) corrects up to 8 bytes per packet [6]. The Berlekamp–Massey algorithm [7] finds the polynomial that gives the error positions, and Forney's algorithm the error values. Packets that cannot be corrected are not dropped but written with the TEI bit set, which marks them as containing errors.
+
+The TS rate of layer B is 2592 packets × 188 bytes × 8 ÷ 0.231336 s ≈ 16.85 Mbps.
+
+## Check against the standard
+
+These values in the code were compared with ARIB STD-B31 (version 1.6-E2).
+
+| Item | Result |
+|---|---|
+| SP pseudo-random sequence (Table 3-16, mode 3 initial values) | all 13 segments match |
+| Carrier randomizing table (mode 3) | all 384 entries match |
+| TMCC and AC positions (mode 3, synchronous modulation) | all match |
+| Direction of carrier rotation, initial value for energy dispersal, puncturing patterns, generator polynomials, interleaving delays | match |
+
+The relation between the start of a frame and the packet boundaries was confirmed with real Japanese broadcasts. 1.6-E2 is an old version; the code has not been compared with the latest version (in Japanese).
+
+## References
+
+**Standards**
+
+- [B31] ARIB STD-B31, "Transmission System for Digital Terrestrial Television Broadcasting". [English version 1.6-E2 (PDF, ARIB website)](https://www.arib.or.jp/english/html/overview/doc/6-STD-B31v1_6-E2.pdf)
+- [ITU-R BT.1306](https://www.itu.int/rec/R-REC-BT.1306): recommendation on error correction and modulation for digital terrestrial TV. ISDB-T is System C
+
+**Papers**
+
+1. J.-J. van de Beek, M. Sandell, P. O. Börjesson, "ML estimation of time and frequency offset in OFDM systems," IEEE Trans. Signal Processing, 45(7), 1997. [doi:10.1109/78.599949](https://doi.org/10.1109/78.599949) ([page at Lund University](https://lup.lub.lu.se/record/1055282))
+2. F. Tosato, P. Bisaglia, "Simplified soft-output demapper for binary interleaved COFDM with application to HIPERLAN/2," IEEE ICC 2002. [doi:10.1109/ICC.2002.996940](https://doi.org/10.1109/ICC.2002.996940)
+3. A. J. Awad, T. O'Farrell, "The Optimal Employment of CSI in COFDM-Based Receivers," London Communications Symposium 2004. [PDF](https://www.ee.ucl.ac.uk/lcs/previous/LCS2004/19.pdf) (free)
+4. A. J. Viterbi, "Error bounds for convolutional codes and an asymptotically optimum decoding algorithm," IEEE Trans. Information Theory, 13(2), 1967. [doi:10.1109/TIT.1967.1054010](https://doi.org/10.1109/TIT.1967.1054010)
+5. G. D. Forney, Jr., "The Viterbi Algorithm: A Personal History," 2005. [arXiv:cs/0504020](https://arxiv.org/abs/cs/0504020) (free)
+6. I. S. Reed, G. Solomon, "Polynomial Codes Over Certain Finite Fields," J. SIAM, 8(2), 1960. [doi:10.1137/0108018](https://doi.org/10.1137/0108018)
+7. J. L. Massey, "Shift-register synthesis and BCH decoding," IEEE Trans. Information Theory, 15(1), 1969. [doi:10.1109/TIT.1969.1054260](https://doi.org/10.1109/TIT.1969.1054260)
+
+**Software**
+
+- [gr-isdbt](https://github.com/git-artes/gr-isdbt): F. Larroca et al., "gr-isdbt: An ISDB-T 1-segment receiver implementation on GNU Radio," CLEI 2015. [doi:10.1109/CLEI.2015.7360050](https://doi.org/10.1109/CLEI.2015.7360050)
+- [FFTW](https://www.fftw.org/): FFT library
+
+**What was actually used while writing this program** was mainly the gr-isdbt source code and the received signals themselves. The standard was used mostly to check values. The papers are listed as sources of the methods; this code is not an implementation of any particular paper. The use of the FFT in step 1 and the phase alignment in step 4 were worked out by trying them on real signals.

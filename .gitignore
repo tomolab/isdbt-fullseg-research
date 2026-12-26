@@ -1,0 +1,5 @@
+__pycache__/
+/fullseg_rx
+*.ts
+*.cf32
+*.raw

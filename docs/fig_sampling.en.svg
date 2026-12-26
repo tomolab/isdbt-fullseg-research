@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 300" width="880" height="300" role="img" font-family="'Hiragino Sans','Noto Sans CJK JP','Noto Sans JP','Yu Gothic',Meiryo,'Segoe UI',Helvetica,Arial,sans-serif">
+<title>Real samples to carriers without resampling</title>
+<rect width="880" height="300" rx="10" fill="#f6f8fa"/>
+<text x="40.0" y="32.0" font-size="15" fill="#1f2328" text-anchor="start" font-weight="700">Spectrum of the real 12 Msps samples: the channel appears twice</text>
+<path d="M70.0 150.0L810.0 150.0" stroke="#57606a" stroke-width="1.5" fill="none"/>
+<path d="M70.0 150.0L70.0 156.0" stroke="#57606a" stroke-width="1.5" fill="none"/>
+<text x="70.0" y="172.0" font-size="12" fill="#57606a" text-anchor="middle">-6</text>
+<path d="M255.0 150.0L255.0 156.0" stroke="#57606a" stroke-width="1.5" fill="none"/>
+<text x="255.0" y="172.0" font-size="12" fill="#57606a" text-anchor="middle">-3</text>
+<path d="M440.0 150.0L440.0 156.0" stroke="#57606a" stroke-width="1.5" fill="none"/>
+<text x="440.0" y="172.0" font-size="12" fill="#57606a" text-anchor="middle">0</text>
+<path d="M625.0 150.0L625.0 156.0" stroke="#57606a" stroke-width="1.5" fill="none"/>
+<text x="625.0" y="172.0" font-size="12" fill="#57606a" text-anchor="middle">+3</text>
+<path d="M810.0 150.0L810.0 156.0" stroke="#57606a" stroke-width="1.5" fill="none"/>
+<text x="810.0" y="172.0" font-size="12" fill="#57606a" text-anchor="middle">+6</text>
+<text x="818.0" y="155.0" font-size="12" fill="#57606a" text-anchor="start">MHz</text>
+<rect x="83.2" y="70.0" width="343.6" height="80.0" rx="0" fill="#1a7f37" fill-opacity="0.28" stroke="none" stroke-width="1.5"/>
+<text x="255.0" y="112.0" font-size="14" fill="#1f2328" text-anchor="middle">used</text>
+<rect x="453.2" y="70.0" width="343.6" height="80.0" rx="0" fill="#8c959f" fill-opacity="0.28" stroke="none" stroke-width="1.5"/>
+<text x="625.0" y="112.0" font-size="14" fill="#1f2328" text-anchor="middle">mirror image</text>
+<text x="40.0" y="212.0" font-size="14" fill="#1f2328" text-anchor="start">Useful symbol 1.008 ms × 12 MHz = 12096 samples exactly, so FFT bins fall on the carriers</text>
+<text x="40.0" y="240.0" font-size="14" fill="#1f2328" text-anchor="start">Carrier spacing = 12 MHz ÷ 12096 ≈ 992 Hz.  5616 of the 12096 bins are the carriers; the rest are ignored</text>
+<text x="40.0" y="268.0" font-size="14" fill="#1f2328" text-anchor="start">No resampling and no filter are needed: the FFT itself separates the mirror image</text>
+</svg>
