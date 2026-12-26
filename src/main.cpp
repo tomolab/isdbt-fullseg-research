@@ -148,6 +148,9 @@ int main(int argc, char **argv) try {
     if (!out_a.empty())
         fprintf(stderr, "階層 A: 正常 %ld(うち訂正 %ld)、訂正できず %ld\n", total_a.ok, total_a.corrected, total_a.bad);
     if (!error.empty()) throw std::runtime_error(error);
+    if (rx.frames == 0)
+        throw std::runtime_error(raw.empty() ? "放送の信号に同期できませんでした"
+                                             : "放送の信号に同期できませんでした。--rate が、記録したときのサンプルレートと合っているか確かめてください");
     return total_b.ok ? 0 : 1;
 } catch (const std::invalid_argument &) {
     fprintf(stderr, "エラー: オプションの値が数として読めません\n");

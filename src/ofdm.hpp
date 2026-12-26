@@ -344,7 +344,9 @@ private:
             diff[i] = pilot[i] * std::conj(predicted);
             sum += cd(diff[i]);
         }
-        const double common = std::arg(sum);
+        // 1 回に回す量には上限を付ける。SP は 4 シンボルで一巡するので、1 シンボルに 90° ずつ回る状態は 360° で元に戻り、
+        // 正しい状態と見分けがつかない。電波が落ち込んだあとに、この誤った状態(約 220 Hz のずれ)へ入るのを防ぐ
+        const double common = std::max(-0.6, std::min(0.6, std::arg(sum)));
         const cf back = std::polar(1.f, (float)-common);
         double num = 0, den = 0;
         for (int i = 1; i < count - 1; i++) {

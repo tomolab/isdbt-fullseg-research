@@ -89,6 +89,8 @@ At 6 Msps, part of the error correction margin is always spent on the missing ba
 
 To see the difference, noise was added to recorded samples. The SNR is that of the added noise relative to carriers near the center of the band. The figures are the share of packets that could not be corrected.
 
+(This table was measured before mistake 3 under [Easy mistakes](#easy-mistakes) was corrected. Only the 10 Msps side was affected by it.)
+
 | SNR of the added noise | Ch. 27, 6 Msps | Ch. 27, 10 Msps | Ch. 22, 6 Msps | Ch. 22, 10 Msps |
 |---|---|---|---|---|
 | 21 dB | 6.2% | 0% | 0% | 0% |
@@ -98,7 +100,7 @@ To see the difference, noise was added to recorded samples. The SNR is that of t
 
 10 Msps could decode signals about 1 to 2 dB weaker. Each recording is 5 seconds long, and those at 6 and 10 Msps were made at different times.
 
-This is a comparison with noise added by computation. After this comparison, an error in the phase of real samples (step 3) was corrected, so the difference should be somewhat larger in the current version. A comparison by actually receiving a weak station has not been made yet.
+This is a comparison with noise added by computation. The difference should be somewhat larger in the current version. A comparison by actually receiving a weak station has not been made yet.
 
 ### Notes on using 10 Msps
 
@@ -155,7 +157,7 @@ SPs are 12 carriers apart and move by 3 carriers each symbol. Their values are �
 For each new set of 468 SPs:
 
 1. **Compare with a prediction.** The value at each position is predicted from the estimates at the two neighboring positions. Neighbors differ in phase because of delay, so they are first corrected by the average difference u: `prediction = ( H(k−3)·u + H(k+3)·conj(u) ) / 2`
-2. **Align the overall phase.** The average phase difference from the prediction is the phase shift of the whole symbol, which changes every time because of jitter in the local oscillator. The signal is rotated to cancel it
+2. **Align the overall phase.** The average phase difference from the prediction is the phase shift of the whole symbol, which changes every time because of jitter in the local oscillator. The signal is rotated to cancel it, by at most ±0.6 radians (about 34°) at a time (see item 4 of [Easy mistakes](#easy-mistakes))
 3. **Measure the slope.** A phase difference that grows in proportion to the carrier number means the window is off. 15% of it is applied to the next window position. If the phase keeps moving in one direction, it is gradually moved into the frequency correction
 4. **Smooth.** `H ← H + 0.2 (h − H)` reduces noise, where h is the value from the new SP
 5. **Measure the noise power.** The average prediction error |h − H|² gives `σ² = (16/9) · 0.9 · E|h − H|²` for each carrier. 16/9 is the power of an SP, and 0.9 corrects for the noise left in the smoothed estimate. The result is also averaged over 63 carriers in frequency
@@ -231,6 +233,19 @@ The data is then XORed with a pseudo-random sequence with polynomial x¹⁵ + x�
 The Reed-Solomon code (204,188) corrects up to 8 bytes per packet [6]. The Berlekamp–Massey algorithm [7] finds the polynomial that gives the error positions, and Forney's algorithm the error values. Packets that cannot be corrected are not dropped but written with the TEI bit set, which marks them as containing errors.
 
 The TS rate of layer B is 2592 packets × 188 bytes × 8 ÷ 0.231336 s ≈ 16.85 Mbps.
+
+## Easy mistakes
+
+These mistakes were actually made while writing this program. All of them were hard to notice because a strong signal could still be decoded.
+
+1. **Comparing the phase of SPs at the same position** (step 4). The four sets of estimates drift apart. The pilots fit, yet errors in the data grow over time. Comparing with the neighboring positions prevents this
+2. **Dividing by the carrier strength when summing the TMCC** (step 5). Carriers at the band edge that contain only noise are hugely amplified. Strong stations showed no problem; the settings became unreadable only when the SNR was lowered to 21 dB
+3. **Forgetting the phase of the center frequency with real samples** (step 3). The phase jumps by 90° each time the window moves by one sample. Decoding still works because step 4 cancels the jump every time, but the frequency correction is thrown off. This lowered the SNR by about 2.5 dB at 6 Msps and about 5 dB at 10 Msps (measured with recorded broadcasts)
+4. **Settling into a state that rotates 90° per symbol** (step 4). SPs repeat every 4 symbols, and 90° × 4 = 360°, so this state cannot be told from the correct one. It corresponds to a frequency error of about 220 Hz and can be entered after a deep fade. Limiting the rotation per symbol prevents it
+5. **Making the same mistake in the test signal.** Mistake 3 was not caught by the tests because the signal generator was based on the same wrong assumption. It was found by comparing with recordings of real broadcasts
+6. **Preparing the FFT after reception has started.** While FFTW searches for a fast method, which can take more than a second, samples overflow
+
+What helped most in finding these was adding noise to recorded samples and checking where decoding fails. A strong signal decoding correctly does not reveal lost performance.
 
 ## Check against the standard
 

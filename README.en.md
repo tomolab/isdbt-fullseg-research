@@ -61,10 +61,11 @@ The test signal is short, and its beginning and end cannot be decoded, so some p
 ### Read directly from an Airspy
 
 ```bash
-./fullseg_rx --serial 0123456789abcdef --ch 27 --seconds 30 -o out.ts
+./fullseg_rx --serial 0123456789abcdef --ch 27 --seconds 30 -o out.ts              # 6 Msps
+./fullseg_rx --serial 0123456789abcdef --rate 20 --ch 27 --seconds 30 -o out.ts    # 10 Msps
 ```
 
-Only the Airspy Mini has been tried. The serial number is required (the `ISDBT_SERIAL` environment variable also works). Set the gains with `--lna`, `--mix` and `--vga` (default 10 / 10 / 8).
+Only the Airspy Mini has been tried. According to the firmware source, 10 Msps is a standard setting on the Airspy R2, so it should work with `--rate 20`, but this has not been tested. The serial number is required (the `ISDBT_SERIAL` environment variable also works). Set the gains with `--lna`, `--mix` and `--vga` (default 10 / 10 / 8).
 
 The default sample rate is 6 Msps (12 Msps real). Its bandwidth falls slightly short of 13 segments, but reception works because error correction makes up for it. `--rate 20` selects 10 Msps (20 Msps real), which receives the whole band evenly. However, the receiver does not list this rate, and samples were occasionally dropped in the test environment ([details and measurements](docs/DEMODULATION.en.md#the-receivers-bandwidth-is-not-quite-enough)).
 
@@ -89,7 +90,7 @@ An error that lowered the SNR was corrected after these measurements. With recor
 
 No samples were dropped and there were no continuity errors in any of these runs. The computation adds up to about one core, and memory use is about 24 MB.
 
-Real-time reception also worked at 10 Msps (`--rate 20`). In 3 minutes on channel 30, 5 of 2,010,143 packets could not be corrected (SNR 20 dB). Over about 18 minutes in total on several channels, samples were dropped twice, losing about 0.6 seconds each time.
+Real-time reception also worked at 10 Msps (`--rate 20`). In 3 minutes on channel 30, 5 of 2,010,143 packets could not be corrected (SNR 20 dB). Over about 18 minutes in total on several channels, samples were dropped twice, losing about 0.6 seconds each time. The computation is only about 10% more than at 6 Msps. This, too, was before the error that lowered the SNR was corrected.
 
 The prototype, before the code was cleaned up, also received channels 21 and 23–26 for 1 minute each with no uncorrectable packets (with recorded samples, the prototype and the current version give identical output). With the prototype, however, samples were dropped once, and about 0.6 seconds of data was lost until it resynchronized. The current version no longer lowers the priority of the threads that receive from the device.
 
