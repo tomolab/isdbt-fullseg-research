@@ -33,6 +33,7 @@ Values for the settings used in Japanese broadcasts (mode 3, guard interval 1/8)
 |---|---|
 | Carrier spacing | 250/252 kHz ≈ 992 Hz |
 | Carriers | 5616 (432 × 13 segments), plus one at the right edge |
+| Signal bandwidth | about 5.57 MHz (channels are 6 MHz apart) |
 | Useful symbol / guard | 1.008 ms / 0.126 ms |
 | One frame | 204 symbols (about 231 ms) |
 | Carriers in a segment | 384 data, 36 SP, 4 TMCC, 8 AC |
@@ -44,6 +45,32 @@ The modulation and other settings of layers A and B can differ between broadcast
 ![Segments are ordered 11, 9, 7, 5, 3, 1, 0, 2, 4, 6, 8, 10, 12 in frequency, and layer B data is dealt out to segments 1 to 12 in turn](fig_segments.en.svg)
 
 Symbols used below: N is the useful symbol length in samples, G the guard length, k the carrier number (0–5615), l the symbol number, X(l,k) the FFT output, H(l,k) the channel response and σ² the noise power per carrier.
+
+## The receiver's bandwidth is not quite enough
+
+The 13-segment signal is 5616 carriers × about 992 Hz ≈ **5.57 MHz** wide. Ideally the receiver would pass ±2.79 MHz around the center evenly.
+
+The Airspy Mini used for testing falls slightly short of this. Real broadcasts were received at a sample rate of 6 Msps (12 Msps real), and the level and SNR of each carrier were measured.
+
+![Measured with an Airspy Mini: the signal weakens at both band edges, and the SNR falls below 10 dB on about 100 carriers at the upper edge](fig_band.en.svg)
+
+- The signal level drops at both edges. On channel 27 it was about 19 dB lower at the lower edge and about 40 dB lower at the upper edge
+- **About 100 carriers at the upper edge (about 1.8% of the total, or 0.1 MHz) have an SNR below 10 dB and are practically unusable.** 64QAM 3/4 needs around 20 dB
+- At the lower edge the SNR is still about 20 dB even though the level is lower. A lower level alone can be undone by scaling. Only the part that sinks into the noise is a problem
+- The drop was the same with complex 6 Msps samples and with unconverted real 12 Msps samples. It is therefore thought to come from the analog filter inside the receiver, not from conversion in software
+- The effect is larger on stations that are weak to begin with. On channel 30 (SNR about 21 dB), about 400 carriers (about 7%) at the two edges were below 10 dB
+
+### Why decoding still works
+
+The missing part is made up for by a combination of three things.
+
+1. **The SNR of each carrier is measured and its weight reduced** (steps 4 and 6). Values on unusable carriers are treated as almost "unknown". For the error correction, not knowing is far less harmful than trusting a wrong value
+2. **Interleaving spreads the damage** (step 7). The missing carriers are bunched at the band edge, but after deinterleaving they are scattered thinly over all the data
+3. **The error correction has room to spare** (steps 9 and 12). At code rate 3/4, one bit in four is redundant. With about 2% unknown, the data can still be recovered
+
+The price is that part of this margin is always spent on the missing bandwidth. With the same antenna, reception should be less robust against weak signals and echoes than with a receiver that has enough bandwidth. A method that gives every carrier the same weight would take errors from the upper edge.
+
+The Airspy Mini also has a higher sample rate setting (10 Msps). Whether it helps has not been checked. 1seg, which uses only the central 0.43 MHz or so, does not have this problem.
 
 ## Step 1. Use the samples as they are
 
@@ -91,7 +118,7 @@ For each new set of 468 SPs:
 
 It matters that item 1 uses the **neighbors** and not the old estimate at the same position. SPs return to the same position every 4 symbols, so the estimates form four sets that are updated separately. If each set is compared only with itself, a phase difference building up between the sets does not show as an error: the pilots fit, yet the data are not restored correctly.
 
-Noise is measured per carrier because the signal gets weaker at the band edges. If the receiver's filters attenuate the edges, the values there simply count for less.
+Noise is measured per carrier because [the signal gets weaker at the band edges](#the-receivers-bandwidth-is-not-quite-enough). The values there simply count for less.
 
 ## Step 5. Read the TMCC (→ `Receiver::sync_errors`, `parity_ok`, `configure`)
 

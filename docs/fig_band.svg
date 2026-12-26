@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 380" width="880" height="380" role="img" font-family="'Hiragino Sans','Noto Sans CJK JP','Noto Sans JP','Yu Gothic',Meiryo,'Segoe UI',Helvetica,Arial,sans-serif">
+<title>帯域の中での信号の強さと SN 比(実測)</title>
+<rect width="880" height="380" rx="10" fill="#f6f8fa"/>
+<text x="40.0" y="32.0" font-size="15" fill="#1f2328" text-anchor="start" font-weight="700">Airspy Mini、27 ch の実測: 13 セグメントには帯域が少し足りない</text>
+<rect x="70.0" y="60.0" width="760.0" height="240.0" rx="0" fill="#fff" fill-opacity="1" stroke="#d0d7de" stroke-width="1.5"/>
+<rect x="816.5" y="60.0" width="13.5" height="240.0" rx="0" fill="#cf222e" fill-opacity="0.2" stroke="none" stroke-width="1.5"/>
+<path d="M70.0 60.0L830.0 60.0" stroke="#d0d7de" stroke-width="1" fill="none"/>
+<text x="62.0" y="64.0" font-size="12" fill="#57606a" text-anchor="end">+40</text>
+<path d="M70.0 120.0L830.0 120.0" stroke="#d0d7de" stroke-width="1" fill="none"/>
+<text x="62.0" y="124.0" font-size="12" fill="#57606a" text-anchor="end">+20</text>
+<path d="M70.0 180.0L830.0 180.0" stroke="#d0d7de" stroke-width="1" fill="none"/>
+<text x="62.0" y="184.0" font-size="12" fill="#57606a" text-anchor="end">0</text>
+<path d="M70.0 240.0L830.0 240.0" stroke="#d0d7de" stroke-width="1" fill="none"/>
+<text x="62.0" y="244.0" font-size="12" fill="#57606a" text-anchor="end">-20</text>
+<path d="M70.0 300.0L830.0 300.0" stroke="#d0d7de" stroke-width="1" fill="none"/>
+<text x="62.0" y="304.0" font-size="12" fill="#57606a" text-anchor="end">-40</text>
+<text x="62.0" y="52.0" font-size="12" fill="#57606a" text-anchor="end">dB</text>
+<path d="M70.0 120.0L830.0 120.0" stroke="#57606a" stroke-width="1.3" fill="none" stroke-dasharray="6 4"/>
+<text x="270.0" y="137.0" font-size="12" fill="#57606a" text-anchor="start">約 20 dB: 64QAM 3/4 に必要な目安</text>
+<path d="M73.2 120.0L79.7 114.0L86.2 108.0L92.7 102.0L99.2 96.0L105.7 93.0L112.2 93.0L118.7 87.0L125.2 81.0L131.7 81.0L138.2 81.0L144.7 78.0L151.2 78.0L157.7 75.0L164.2 75.0L170.7 78.0L177.2 78.0L183.7 78.0L190.2 78.0L196.7 78.0L203.2 78.0L209.7 84.0L216.2 84.0L222.6 84.0L229.1 84.0L235.6 84.0L242.1 81.0L248.6 81.0L255.1 81.0L261.6 81.0L268.1 81.0L274.6 81.0L281.1 84.0L287.6 84.0L294.1 87.0L300.6 84.0L307.1 81.0L313.6 81.0L320.1 81.0L326.6 81.0L333.1 81.0L339.6 81.0L346.1 81.0L352.6 81.0L359.1 81.0L365.6 78.0L372.1 81.0L378.5 81.0L385.0 81.0L391.5 81.0L398.0 81.0L404.5 81.0L411.0 81.0L417.5 81.0L424.0 81.0L430.5 81.0L437.0 84.0L443.5 84.0L450.0 87.0L456.5 87.0L463.0 87.0L469.5 90.0L476.0 87.0L482.5 87.0L489.0 87.0L495.5 87.0L502.0 87.0L508.5 87.0L515.0 87.0L521.5 87.0L527.9 87.0L534.4 87.0L540.9 87.0L547.4 87.0L553.9 90.0L560.4 90.0L566.9 87.0L573.4 90.0L579.9 90.0L586.4 90.0L592.9 93.0L599.4 93.0L605.9 96.0L612.4 96.0L618.9 96.0L625.4 96.0L631.9 93.0L638.4 93.0L644.9 93.0L651.4 93.0L657.9 93.0L664.4 93.0L670.9 93.0L677.4 93.0L683.8 93.0L690.3 93.0L696.8 93.0L703.3 93.0L709.8 96.0L716.3 96.0L722.8 96.0L729.3 96.0L735.8 99.0L742.3 99.0L748.8 99.0L755.3 96.0L761.8 99.0L768.3 99.0L774.8 96.0L781.3 96.0L787.8 99.0L794.3 102.0L800.8 105.0L807.3 117.0L813.8 141.0L820.3 174.0L826.8 189.0" stroke="#1a7f37" stroke-width="2.2" fill="none"/>
+<text x="268.1" y="101.0" font-size="13" fill="#1a7f37" text-anchor="middle" font-weight="700">SN 比</text>
+<path d="M73.2 237.0L79.7 228.0L86.2 219.0L92.7 213.0L99.2 207.0L105.7 204.0L112.2 201.0L118.7 195.0L125.2 189.0L131.7 186.0L138.2 183.0L144.7 180.0L151.2 180.0L157.7 177.0L164.2 177.0L170.7 177.0L177.2 177.0L183.7 180.0L190.2 180.0L196.7 180.0L203.2 180.0L209.7 186.0L216.2 186.0L222.6 186.0L229.1 186.0L235.6 186.0L242.1 180.0L248.6 180.0L255.1 180.0L261.6 180.0L268.1 180.0L274.6 180.0L281.1 183.0L287.6 186.0L294.1 189.0L300.6 183.0L307.1 180.0L313.6 177.0L320.1 177.0L326.6 177.0L333.1 180.0L339.6 180.0L346.1 177.0L352.6 171.0L359.1 168.0L365.6 168.0L372.1 168.0L378.5 168.0L385.0 168.0L391.5 168.0L398.0 171.0L404.5 171.0L411.0 168.0L417.5 168.0L424.0 168.0L430.5 165.0L437.0 168.0L443.5 174.0L450.0 180.0L456.5 183.0L463.0 186.0L469.5 186.0L476.0 186.0L482.5 180.0L489.0 180.0L495.5 177.0L502.0 174.0L508.5 174.0L515.0 171.0L521.5 168.0L527.9 168.0L534.4 168.0L540.9 171.0L547.4 171.0L553.9 174.0L560.4 174.0L566.9 174.0L573.4 174.0L579.9 174.0L586.4 177.0L592.9 180.0L599.4 189.0L605.9 192.0L612.4 195.0L618.9 195.0L625.4 189.0L631.9 183.0L638.4 183.0L644.9 180.0L651.4 177.0L657.9 174.0L664.4 174.0L670.9 177.0L677.4 177.0L683.8 180.0L690.3 177.0L696.8 180.0L703.3 180.0L709.8 183.0L716.3 186.0L722.8 186.0L729.3 186.0L735.8 189.0L742.3 192.0L748.8 189.0L755.3 186.0L761.8 186.0L768.3 183.0L774.8 177.0L781.3 177.0L787.8 183.0L794.3 198.0L800.8 210.0L807.3 231.0L813.8 255.0L820.3 288.0L826.8 300.0" stroke="#1f6feb" stroke-width="2.2" fill="none"/>
+<text x="268.1" y="166.0" font-size="13" fill="#1f6feb" text-anchor="middle" font-weight="700">信号の強さ(相対値)</text>
+<path d="M70.0 300.0L70.0 305.0" stroke="#57606a" stroke-width="1" fill="none"/>
+<path d="M128.5 300.0L128.5 305.0" stroke="#57606a" stroke-width="1" fill="none"/>
+<path d="M186.9 300.0L186.9 305.0" stroke="#57606a" stroke-width="1" fill="none"/>
+<path d="M245.4 300.0L245.4 305.0" stroke="#57606a" stroke-width="1" fill="none"/>
+<path d="M303.8 300.0L303.8 305.0" stroke="#57606a" stroke-width="1" fill="none"/>
+<path d="M362.3 300.0L362.3 305.0" stroke="#57606a" stroke-width="1" fill="none"/>
+<path d="M420.8 300.0L420.8 305.0" stroke="#57606a" stroke-width="1" fill="none"/>
+<path d="M479.2 300.0L479.2 305.0" stroke="#57606a" stroke-width="1" fill="none"/>
+<path d="M537.7 300.0L537.7 305.0" stroke="#57606a" stroke-width="1" fill="none"/>
+<path d="M596.2 300.0L596.2 305.0" stroke="#57606a" stroke-width="1" fill="none"/>
+<path d="M654.6 300.0L654.6 305.0" stroke="#57606a" stroke-width="1" fill="none"/>
+<path d="M713.1 300.0L713.1 305.0" stroke="#57606a" stroke-width="1" fill="none"/>
+<path d="M771.5 300.0L771.5 305.0" stroke="#57606a" stroke-width="1" fill="none"/>
+<path d="M830.0 300.0L830.0 305.0" stroke="#57606a" stroke-width="1" fill="none"/>
+<text x="99.2" y="320.0" font-size="12" fill="#57606a" text-anchor="middle">11</text>
+<text x="157.7" y="320.0" font-size="12" fill="#57606a" text-anchor="middle">9</text>
+<text x="216.2" y="320.0" font-size="12" fill="#57606a" text-anchor="middle">7</text>
+<text x="274.6" y="320.0" font-size="12" fill="#57606a" text-anchor="middle">5</text>
+<text x="333.1" y="320.0" font-size="12" fill="#57606a" text-anchor="middle">3</text>
+<text x="391.5" y="320.0" font-size="12" fill="#57606a" text-anchor="middle">1</text>
+<text x="450.0" y="320.0" font-size="12" fill="#57606a" text-anchor="middle">0</text>
+<text x="508.5" y="320.0" font-size="12" fill="#57606a" text-anchor="middle">2</text>
+<text x="566.9" y="320.0" font-size="12" fill="#57606a" text-anchor="middle">4</text>
+<text x="625.4" y="320.0" font-size="12" fill="#57606a" text-anchor="middle">6</text>
+<text x="683.8" y="320.0" font-size="12" fill="#57606a" text-anchor="middle">8</text>
+<text x="742.3" y="320.0" font-size="12" fill="#57606a" text-anchor="middle">10</text>
+<text x="800.8" y="320.0" font-size="12" fill="#57606a" text-anchor="middle">12</text>
+<text x="450.0" y="340.0" font-size="13" fill="#57606a" text-anchor="middle">セグメント番号(左が低い周波数、右が高い周波数)</text>
+<rect x="70.0" y="352.0" width="14.0" height="14.0" rx="0" fill="#cf222e" fill-opacity="0.3" stroke="none" stroke-width="1.5"/>
+<text x="90.0" y="364.0" font-size="13" fill="#1f2328" text-anchor="start">SN 比 10 dB 未満: 5616 本のうち約 100 本</text>
+</svg>

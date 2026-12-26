@@ -10,6 +10,7 @@ from html import escape
 
 FONT = "'Hiragino Sans','Noto Sans CJK JP','Noto Sans JP','Yu Gothic',Meiryo,'Segoe UI',Helvetica,Arial,sans-serif"
 INK, SUB, BLUE, ORANGE, GREEN, RED, GRAY = "#1f2328", "#57606a", "#1f6feb", "#b35900", "#1a7f37", "#cf222e", "#d0d7de"
+ORDER = [11, 9, 7, 5, 3, 1, 0, 2, 4, 6, 8, 10, 12]            # 左から並ぶセグメントの番号
 DOCS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "docs")
 
 
@@ -177,11 +178,10 @@ def soft(en):
 
 def segments(en):
     f = Fig(880, 330, "Segments and layers" if en else "セグメントの並びと階層")
-    order = [11, 9, 7, 5, 3, 1, 0, 2, 4, 6, 8, 10, 12]
     x0, w = 50, 60
     f.text(x0, 34, "Segments in order of frequency (each 432 carriers, about 429 kHz)" if en
            else "周波数の順に並べたセグメント(1 つ 432 本、約 429 kHz)", 15, INK, "start", True)
-    for i, s in enumerate(order):
+    for i, s in enumerate(ORDER):
         c = ORANGE if s == 0 else BLUE
         f.rect(x0 + i * w, 54, w - 3, 52, c, op=0.45 if s == 0 else 0.15, rx=3)
         f.text(x0 + i * w + w / 2 - 1, 86, str(s), 16, INK, "middle", True)
@@ -271,7 +271,53 @@ def window(en):
     return f
 
 
+# Airspy Mini での実測(48 キャリアごとの平均 [dB])。27 ch、2026-12-26
+BAND_LEVEL = [-19, -16, -13, -11, -9, -8, -7, -5, -3, -2, -1, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, -2, -2, -2, -2, -2, 0,
+              0, 0, 0, 0, 0, -1, -2, -3, -1, 0, 1, 1, 1, 0, 0, 1, 3, 4, 4, 4, 4, 4, 4, 3, 3, 4, 4, 4, 5, 4, 2, 0,
+              -1, -2, -2, -2, 0, 0, 1, 2, 2, 3, 4, 4, 4, 3, 3, 2, 2, 2, 2, 2, 1, 0, -3, -4, -5, -5, -3, -1, -1, 0,
+              1, 2, 2, 1, 1, 0, 1, 0, 0, -1, -2, -2, -2, -3, -4, -3, -2, -2, -1, 1, 1, -1, -6, -10, -17, -25, -36,
+              -40]
+BAND_SNR = [20, 22, 24, 26, 28, 29, 29, 31, 33, 33, 33, 34, 34, 35, 35, 34, 34, 34, 34, 34, 34, 32, 32, 32, 32,
+            32, 33, 33, 33, 33, 33, 33, 32, 32, 31, 32, 33, 33, 33, 33, 33, 33, 33, 33, 33, 34, 33, 33, 33, 33,
+            33, 33, 33, 33, 33, 33, 32, 32, 31, 31, 31, 30, 31, 31, 31, 31, 31, 31, 31, 31, 31, 31, 31, 31, 30,
+            30, 31, 30, 30, 30, 29, 29, 28, 28, 28, 28, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 28, 28,
+            28, 28, 27, 27, 27, 28, 27, 27, 28, 28, 27, 26, 25, 21, 13, 2, -3]
+
+
+def band(en):
+    f = Fig(880, 380, "Measured level and SNR across the band" if en else "帯域の中での信号の強さと SN 比(実測)")
+    x0, y0, W, H = 70, 60, 760, 240                            # 縦軸は +40〜−40 dB
+
+    def pt(i, v):
+        return x0 + (i + 0.5) * W / len(BAND_SNR), y0 + (40 - v) / 80 * H
+    f.text(40, 32, "Airspy Mini, channel 27: the band is slightly too narrow for 13 segments" if en
+           else "Airspy Mini、27 ch の実測: 13 セグメントには帯域が少し足りない", 15, INK, "start", True)
+    f.rect(x0, y0, W, H, "#fff", GRAY)
+    f.rect(x0 + W * 5516 / 5616, y0, W * 100 / 5616, H, RED, op=0.2)
+    for v in (40, 20, 0, -20, -40):
+        y = pt(0, v)[1]
+        f.line(x0, y, x0 + W, y, GRAY, 1)
+        f.text(x0 - 8, y + 4, f"{v:+d}" if v else "0", 12, SUB, "end")
+    f.text(x0 - 8, y0 - 8, "dB", 12, SUB, "end")
+    f.line(x0, pt(0, 20)[1], x0 + W, pt(0, 20)[1], SUB, 1.3, "6 4")
+    f.text(x0 + 200, pt(0, 20)[1] + 17, "about 20 dB: needed for 64QAM 3/4" if en else "約 20 dB: 64QAM 3/4 に必要な目安", 12, SUB)
+    for data, col, label, i in ((BAND_SNR, GREEN, "SNR" if en else "SN 比", 30),
+                                (BAND_LEVEL, BLUE, "signal level (relative)" if en else "信号の強さ(相対値)", 30)):
+        f.o.append('<path d="M' + "L".join("%.1f %.1f" % pt(i, v) for i, v in enumerate(data))
+                   + f'" stroke="{col}" stroke-width="2.2" fill="none"/>')
+        x, y = pt(i, data[i])
+        f.text(x, y + (20 if data is BAND_SNR else -14), label, 13, col, "middle", True)
+    for k in range(14):
+        f.line(x0 + k * W / 13, y0 + H, x0 + k * W / 13, y0 + H + 5, SUB, 1)
+    for i, s in enumerate(ORDER):
+        f.text(x0 + (i + 0.5) * W / 13, y0 + H + 20, str(s), 12, SUB, "middle")
+    f.text(x0 + W / 2, y0 + H + 40, "segment (left: lower frequency, right: higher)" if en else "セグメント番号(左が低い周波数、右が高い周波数)", 13, SUB, "middle")
+    f.rect(70, 352, 14, 14, RED, op=0.3)
+    f.text(90, 364, "SNR below 10 dB: about 100 of 5616 carriers" if en else "SN 比 10 dB 未満: 5616 本のうち約 100 本", 13)
+    return f
+
+
 for name, fn in (("flow", flow), ("guard", guard), ("pilots", pilots), ("soft", soft), ("interleave", interleave), ("window", window),
-                 ("segments", segments), ("sampling", sampling)):
+                 ("segments", segments), ("sampling", sampling), ("band", band)):
     fn(False).save(f"fig_{name}.svg")
     fn(True).save(f"fig_{name}.en.svg")

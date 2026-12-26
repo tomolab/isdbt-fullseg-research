@@ -148,6 +148,7 @@ airspy_rx -s 0x<serial number> -f 557.142857 -a 6000000 -t 3 -p 1 -l 10 -m 10 -v
 
 ## Limitations
 
+- **The bandwidth of the Airspy Mini is slightly too narrow for 13 segments.** The signal is about 5.57 MHz wide, and about 100 of the 5616 carriers at the upper edge are practically unusable. Error correction makes up for this, which leaves less margin for weak signals ([details and measurements](docs/DEMODULATION.en.md#the-receivers-bandwidth-is-not-quite-enough))
 - Only mode 3, guard interval 1/8 and the "1 segment + 12 segments" layout are supported
 - With real broadcasts, only QPSK 2/3 for layer A and 64QAM 3/4 for layer B have been checked
 - Long runs have not been checked (10 minutes at most)
