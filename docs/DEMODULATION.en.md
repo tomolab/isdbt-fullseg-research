@@ -98,7 +98,7 @@ To see the difference, noise was added to recorded samples. The SNR is that of t
 
 10 Msps could decode signals about 1 to 2 dB weaker. Each recording is 5 seconds long, and those at 6 and 10 Msps were made at different times.
 
-This is a comparison with noise added by computation. When a weak station (channel 30, SNR about 20 dB) was actually received, no clear difference has been confirmed so far.
+This is a comparison with noise added by computation. After this comparison, an error in the phase of real samples (step 3) was corrected, so the difference should be somewhat larger in the current version. A comparison by actually receiving a weak station has not been made yet.
 
 ### Notes on using 10 Msps
 
@@ -143,6 +143,8 @@ For files with complex 6 Msps samples, a 6048-point FFT is used. Everything else
 The N samples in the window are transformed while the frequency correction is applied. The window starts G/4 early, inside the guard.
 
 The correct window position usually falls between two samples. The window is placed at a whole sample, and the remaining fraction δ is corrected after the FFT by rotating each carrier by 2πkδ/N. This follows small sample rate errors without any resampling.
+
+With real samples, the center of the channel is at −1/4 of the sample rate. Moving the window by one sample changes its phase by 90°, so this −1/4 has to be included in the phase of the frequency correction. If it is left out, decoding still works because the phase alignment in step 4 cancels the jumps, but the frequency correction ends up slightly off and the SNR drops by a few dB.
 
 ## Step 4. Estimate the channel (→ `Receiver::update_channel`, `interpolate`)
 

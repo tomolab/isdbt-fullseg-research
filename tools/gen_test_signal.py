@@ -205,7 +205,8 @@ def main():
         pos = lead + l * S * (1 + a.ppm * 1e-6)
         p = int(round(pos))
         X = np.zeros(N, complex)
-        X[(center + kk) % N] = c * H * np.exp(2j * np.pi * kk * (p - pos) / N)
+        # 中央の周波数(実数では −fs/4)の位相は、シンボルをまたいで続く
+        X[(center + kk) % N] = c * H * np.exp(2j * np.pi * (kk * (p - pos) / N + (center / N * p) % 1))
         t = np.fft.ifft(X) * np.sqrt(N)
         x[p:p + S + 1] = np.concatenate([t[-G:], t, t[:1]])
     n = np.arange(len(x))

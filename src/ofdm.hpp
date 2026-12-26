@@ -46,6 +46,7 @@ public:
           s_(n_ + g_) {
         // 実数では、チャンネルの中心が fs/4 に来る。−fs/4 側の像を使うと、複素で受けたときと同じ向きになる
         mid_ = real ? -n_ / 4 : 0;
+        shift_ = real ? -0.25 : 0;
         fft_ = fftwf_alloc_complex(n_);
         plan_ = fftwf_plan_dft_1d(n_, fft_, fft_, FFTW_FORWARD, FFTW_MEASURE);
         make_pilots();
@@ -214,7 +215,7 @@ private:
         std::vector<cf> y(CARRIERS), bins(8 * (size_t)n_);
         for (int s = 0; s < 8; s++) {
             size_t a = window + s * (size_t)s_;
-            spectrum(a, frac / n_ * a, frac / n_, y.data());
+            spectrum(a, (shift_ + frac / n_) * a, frac / n_, y.data());
             for (int b = 0; b < n_; b++) bins[s * (size_t)n_ + b] = cf(fft_[b][0], fft_[b][1]);
         }
         double best = 0, second = 0;
@@ -252,7 +253,7 @@ private:
     bool track(Input &in, size_t window, int sp) {
         std::vector<cf> y(CARRIERS), grid(GRID), prev_tmcc(52);    // grid: 3 本おきのチャネル推定値
         std::vector<float> noise(GRID, 0);
-        double pos = window, nco = freq_ * window, phase = 0;      // pos: 窓の先頭(端数あり)、nco: そこでの位相
+        double pos = window, nco = (shift_ + freq_) * window, phase = 0;      // pos: 窓の先頭(端数あり)、nco: そこでの位相
         std::deque<int> bits;                                      // 直近 204 個の TMCC のビット
         int frame_pos = -1, missed = 0, weak = 0;
         long waited = 0;
@@ -261,7 +262,7 @@ private:
             long a = lround(pos);
             while (available() < (size_t)(a + n_ + s_))
                 if (!in.more(buf_)) return false;
-            spectrum(a, nco + freq_ * (a - pos), freq_, y.data());
+            spectrum(a, nco + (shift_ + freq_) * (a - pos), freq_, y.data());
             rotate_carriers(y.data(), (pos - a) / n_, phase);      // 窓の位置の端数と、これまでの位相の揺れを戻す
             if (n < 4) {
                 for (int g = sp; g < GRID; g += 4) grid[g] = y[3 * g] / pilot_[3 * g];
@@ -313,7 +314,7 @@ private:
             sp = (sp + 1) % 4;
             double step = s_ * (1 + clock_error_);
             pos += step;
-            nco += freq_ * step;
+            nco += (shift_ + freq_) * step;
             if (pos > 8.0 * s_) {
                 size_t c = (size_t)(pos - 2 * s_);
                 discard(c);
@@ -360,7 +361,7 @@ private:
         freq_ += 0.02 * common / (2 * M_PI * s_);                  // 続くずれは、少しずつ周波数の補正へ移す
         const double shift = 0.15 * slope * n_ / (2 * M_PI);       // 傾きは窓の位置のずれ
         pos -= shift;
-        nco -= freq_ * shift;
+        nco -= (shift_ + freq_) * shift;
         clock_error_ -= 0.005 * shift / s_;
 
         // 平滑化。始めの 160 シンボルは早く落ち着くように、重みを大きくする
@@ -485,6 +486,7 @@ private:
     std::function<void(Symbol &&)> sink_;
     const int n_, g_, s_;                      // 有効シンボル長、ガード長、シンボル長 [サンプル]
     int mid_;                                  // チャンネルの中央の FFT のビン
+    double shift_;                             // 同じ位置を周波数で表したもの [周/サンプル]。窓を動かしたときの位相に効く
     fftwf_complex *fft_;
     fftwf_plan plan_;
     float pilot_[CARRIERS];

@@ -85,6 +85,8 @@ Real-time reception from the Airspy Mini, **at the default 6 Msps (12 Msps real)
 | 16 (gains 12/12/9) | 5 min | 3,356,028 | 0 | 28 dB |
 | 30 (out-of-area station, gains 14/12/11) | 5 min | 3,355,163 | 0 (about 44% of packets needed correction) | 21 dB |
 
+An error that lowered the SNR was corrected after these measurements. With recorded samples, the SNR of a strong station improved by about 2.5 dB. The table has not been measured again yet.
+
 No samples were dropped and there were no continuity errors in any of these runs. The computation adds up to about one core, and memory use is about 24 MB.
 
 Real-time reception also worked at 10 Msps (`--rate 20`). In 3 minutes on channel 30, 5 of 2,010,143 packets could not be corrected (SNR 20 dB). Over about 18 minutes in total on several channels, samples were dropped twice, losing about 0.6 seconds each time.
