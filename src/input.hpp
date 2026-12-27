@@ -59,6 +59,8 @@ private:
 // シリアル番号で開く。「最初に見つかった 1 台」は開かない。
 class AirspyInput : public Input {
 public:
+    static constexpr double WAIT = 0.5, TIMEOUT = 5;    // データを待つ区切りと、あきらめるまでの時間 [秒]
+
     // rate: 実数でのサンプルレート。12e6、または Airspy Mini の一覧に出ない設定の 20e6(帯域が広い)
     AirspyInput(uint64_t serial, double freq, double rate, int lna, int mix, int vga, double seconds) {
         check(airspy_open_sn(&dev_, serial), "open");
@@ -84,7 +86,13 @@ public:
     }
     bool more(std::vector<float> &buf) override {
         std::vector<int16_t> t;
-        if (g_stop || left_ <= 0 || !q_.pop(t)) return false;
+        // 受信機が抜けると、何の知らせもなくデータが来なくなる。短く区切って待ち、Ctrl-C と途絶を確かめる
+        for (double waited = 0;; waited += WAIT) {
+            if (g_stop || left_ <= 0) return false;
+            if (q_.pop_for(t, WAIT)) break;
+            if (airspy_is_streaming(dev_) != AIRSPY_TRUE || waited + WAIT >= TIMEOUT)
+                throw std::runtime_error("Airspy からデータが来なくなりました(抜けていないか確かめてください)");
+        }
         size_t i = std::min<size_t>(skip_, t.size()), n = t.size() - i, o = buf.size();
         skip_ -= i;
         buf.resize(o + n);

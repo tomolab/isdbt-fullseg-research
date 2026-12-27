@@ -71,6 +71,8 @@ The default sample rate is 6 Msps (12 Msps real). Its bandwidth falls slightly s
 
 `--layer-a FILE` also writes the central segment (layer A) to a separate file. `--nice` (default 10) changes the priority of the computing threads.
 
+If data stop arriving during reception, for example because the Airspy was unplugged, the program waits up to about 5 seconds, prints an error and ends with exit code 1. What was received until then is kept. This was checked by simulating the loss of data; actually pulling the USB plug has not been tested.
+
 Program messages and code comments are in Japanese.
 
 ## Test results

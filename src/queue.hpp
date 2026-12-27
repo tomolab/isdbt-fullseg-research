@@ -2,6 +2,7 @@
 // Copyright (C) 2026 tomolab
 // スレッドの間でデータを受け渡す、長さに上限のあるキュー
 #pragma once
+#include <chrono>
 #include <condition_variable>
 #include <deque>
 #include <mutex>
@@ -31,6 +32,15 @@ public:
         std::unique_lock<std::mutex> l(m_);
         not_empty_.wait(l, [&] { return !q_.empty() || closed_; });
         if (q_.empty()) return false;
+        v = std::move(q_.front());
+        q_.pop_front();
+        not_full_.notify_one();
+        return true;
+    }
+    // seconds 秒待っても入らなければ false を返す
+    bool pop_for(T &v, double seconds) {
+        std::unique_lock<std::mutex> l(m_);
+        if (!not_empty_.wait_for(l, std::chrono::duration<double>(seconds), [&] { return !q_.empty(); })) return false;
         v = std::move(q_.front());
         q_.pop_front();
         not_full_.notify_one();
