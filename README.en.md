@@ -81,16 +81,16 @@ Real-time reception from the Airspy Mini, **at the default 6 Msps (12 Msps real)
 
 | Channel | Duration | Layer B packets | Uncorrectable | SNR |
 |---|---|---|---|---|
-| 27 | 10 min | 6,716,288 | 0 | 30 dB |
-| 22 | 1 min | 665,418 | 0 | 29 dB |
-| 16 (gains 12/12/9) | 5 min | 3,356,028 | 0 | 28 dB |
-| 30 (out-of-area station, gains 14/12/11) | 5 min | 3,355,163 | 0 (about 44% of packets needed correction) | 21 dB |
-
-An error that lowered the SNR was corrected after these measurements. With recorded samples, the SNR of a strong station improved by about 2.5 dB. The table has not been measured again yet.
+| 27 | 10 min | 6,717,358 | 0 | 34 dB |
+| 22 | 1 min | 665,518 | 0 | 33 dB |
+| 16 (gains 12/12/9) | 5 min | 3,356,053 | 0 | 30 dB |
+| 30 (out-of-area station, gains 14/12/11) | 6 × 1 min | 3,995,533 | 1 (about 61% of packets needed correction) | 20 dB |
 
 No samples were dropped and there were no continuity errors in any of these runs. The computation adds up to about one core, and memory use is about 24 MB.
 
-Real-time reception also worked at 10 Msps (`--rate 20`). In 3 minutes on channel 30, 5 of 2,010,143 packets could not be corrected (SNR 20 dB). Over about 18 minutes in total on several channels, samples were dropped twice, losing about 0.6 seconds each time. The computation is only about 10% more than at 6 Msps. This, too, was before the error that lowered the SNR was corrected.
+Real-time reception also worked at 10 Msps (`--rate 20`). When channel 30 was received alternately at 6 and 10 Msps, 1 minute at a time and 6 times each, 28% of packets needed correction at 10 Msps against 61% at 6 Msps. None of the 3,994,988 packets in the 6 minutes at 10 Msps was uncorrectable.
+
+At 10 Msps, however, samples are sometimes dropped. It happened once in 10 minutes on channel 27: 2,769 of about 6.71 million packets could not be corrected, and the data up to resynchronization was also lost. Together with earlier tests, that makes 3 times in about 34 minutes. The computation is only about 10% more than at 6 Msps.
 
 The prototype, before the code was cleaned up, also received channels 21 and 23–26 for 1 minute each with no uncorrectable packets (with recorded samples, the prototype and the current version give identical output). With the prototype, however, samples were dropped once, and about 0.6 seconds of data was lost until it resynchronized. The current version no longer lowers the priority of the threads that receive from the device.
 

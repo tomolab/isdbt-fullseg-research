@@ -89,24 +89,30 @@ At 6 Msps, part of the error correction margin is always spent on the missing ba
 
 To see the difference, noise was added to recorded samples. The SNR is that of the added noise relative to carriers near the center of the band. The figures are the share of packets that could not be corrected.
 
-(This table was measured before mistake 3 under [Easy mistakes](#easy-mistakes) was corrected. Only the 10 Msps side was affected by it.)
-
 | SNR of the added noise | Ch. 27, 6 Msps | Ch. 27, 10 Msps | Ch. 22, 6 Msps | Ch. 22, 10 Msps |
 |---|---|---|---|---|
-| 21 dB | 6.2% | 0% | 0% | 0% |
-| 20 dB | 85% | 0.01% | 0.5% | 0% |
-| 19 dB | 100% | 44% | 22% | 0% |
-| 18 dB | 100% | 100% | 96% | 0.01% |
+| 21 dB | 17% | 0% | 0% | 0% |
+| 20 dB | 95% | 0% | 0.07% | 0% |
+| 19 dB | 100% | 17% | 4.8% | 0% |
+| 18 dB | 100% | 100% | 68% | 0% |
+| 17 dB | 100% | 100% | 100% | 0.6% |
 
-10 Msps could decode signals about 1 to 2 dB weaker. Each recording is 5 seconds long, and those at 6 and 10 Msps were made at different times.
+10 Msps could decode signals about 2 to 2.5 dB weaker. Each figure is the total of two 5-second recordings, with those at 6 and 10 Msps made alternately.
 
-This is a comparison with noise added by computation. The difference should be somewhat larger in the current version. A comparison by actually receiving a weak station has not been made yet.
+This was also checked by receiving a weak station. Channel 30 (SNR about 20 dB) was received alternately at 6 and 10 Msps, 1 minute at a time and 6 times each.
+
+| Channel 30, 6 minutes each | 6 Msps | 10 Msps |
+|---|---|---|
+| Packets that needed correction | 61% | 28% |
+| Packets that could not be corrected | 1 of 3,995,533 | 0 of 3,994,988 |
+
+The displayed SNR was almost the same, 20 to 21 dB in both cases. A single average does not show that only the carriers at the edge are poor.
 
 ### Notes on using 10 Msps
 
 - The Airspy Mini's 10 Msps rate **does not appear** in the list of supported rates (`airspy_get_samplerates`). It is in the firmware as an alternative (ALT) configuration. It was checked with v1.0.0-rc10-0. Heat and long-term stability are unknown
 - Pass 20000000 to libairspy's `airspy_set_samplerate` when the sample type is real, and 10000000 when it is complex. Rates not in the list are converted to the real rate before being sent to the receiver. Passing 10000000 with a real sample type causes an error
-- The amount of data over USB rises from 18 MB to 30 MB per second (packed to 12 bits). In the test environment, libairspy dropped samples twice in about 18 minutes in total, against none in about 21 minutes at 6 Msps. This is why 6 Msps is the default
+- The amount of data over USB rises from 18 MB to 30 MB per second (packed to 12 bits). In the test environment, libairspy dropped samples 3 times in about 34 minutes in total, against none in about 43 minutes at 6 Msps. This is why 6 Msps is the default
 
 1seg uses only the central 0.43 MHz or so and does not have this problem at either rate.
 
